@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三月见 · 通勤配音本</title>
+<style>
+:root{color-scheme:light;--ink:#203b35;--muted:#516863;--line:#d7e4dd;--accent:#286454;font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:var(--ink);background:#f0f6f3}*{box-sizing:border-box}body{margin:0}header{background:#173e35;color:#fff;padding:35px 24px}header div,main{max-width:1050px;margin:auto}header p{color:#d5e9df;margin:10px 0 0}h1{font-size:clamp(2rem,6vw,3rem);margin:0}main{padding:24px}h2{font-size:1.25rem;margin:0 0 12px}h3{font-size:1rem;margin:20px 0 12px}p{line-height:1.6}.toolbar,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.toolbar{margin-bottom:16px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px}.muted,small{color:var(--muted);font-size:.875rem}label{display:block;font-size:.94rem;margin-top:12px}input,textarea,button{font:inherit}input,textarea{border:1px solid #aebfb6;border-radius:8px;padding:10px;color:inherit;background:#fff}textarea{width:100%;min-height:67px;resize:vertical;margin-top:5px}button{border:1px solid var(--accent);border-radius:8px;background:white;color:var(--accent);padding:9px 13px;cursor:pointer}.primary{background:var(--accent);color:white}button:disabled{opacity:.55;cursor:default}:focus-visible{outline:3px solid #b25c30;outline-offset:2px}.preview{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.85;font-size:1.1rem}.preview b{display:block;color:var(--accent);font-size:.9rem}.cue{display:block;color:var(--muted);font-size:.875rem}.reading{position:sticky;top:16px}dialog{width:min(94vw,760px);max-height:92vh;border:1px solid var(--line);border-radius:16px;color:var(--ink);padding:24px}dialog::backdrop{background:#102e27b0}dialog .preview{font-size:clamp(1.4rem,4vw,2rem)}.status{min-height:1.5em}@media(max-width:720px){.grid{grid-template-columns:1fr}.reading{position:static}main{padding:16px}.card{padding:18px}}
+</style>
+<style>
+.templates{background:#edf5ef;border:1px solid var(--line);border-radius:12px;padding:14px;margin:16px 0}.templates label{margin:0 0 8px;font-weight:600}.templates select{appearance:none;width:100%;font:inherit;color:var(--ink);border:1px solid #aebfb6;border-radius:8px;padding:10px 34px 10px 10px;background:#fff}.select-wrap{position:relative}.select-wrap::after{content:"";position:absolute;right:15px;top:14px;width:8px;height:8px;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}.templates p{margin:8px 0}.template-warning{color:#854221}
+</style>
+<header><div><h1>三月见</h1><p>通勤配音本 · 早上出门，晚上下班，把同一天的话说给姐姐听。</p></div></header>
+<main>
+<div class="toolbar"><label for="day" style="margin:0">录制日期</label><input id="day" type="date" required><span id="saved" class="muted" role="status"></span></div>
+<div class="grid">
+<section class="card" aria-labelledby="edit-title">
+<h2 id="edit-title">写今天的配音</h2>
+<p class="muted">挑一件真的发生过的事，说得像平时发语音。可选项留空也能生成。</p>
+<div class="templates">
+ <label for="template">挑一个配音模板</label>
+ <div class="select-wrap"><select id="template" aria-describedby="template-hint"></select></div>
+ <p id="template-hint" class="muted"></p>
+ <div class="actions"><button id="apply" type="button">套用到所选日期</button></div>
+ <p id="template-feedback" class="muted" role="status"></p>
+</div>
+<div id="fields"></div>
+</section>
+<section class="card reading" aria-labelledby="preview-title">
+<h2 id="preview-title">今天的朗读稿</h2>
+<div class="actions"><button id="read" class="primary">大字朗读</button><button id="copy">复制稿子</button><button id="download">下载文本</button></div>
+<p id="length" class="muted"></p>
+<div id="preview" class="preview"></div>
+<p class="muted status" id="feedback" role="status"></p>
+</section>
+</div>
+</main>
+<dialog id="reader" aria-labelledby="reader-title"><form method="dialog"><button>退出朗读</button></form><h2 id="reader-title">今天的朗读稿</h2><div id="big" class="preview"></div></dialog>
+<script>
+const $=id=>document.getElementById(id);
+const key='sanyue-drafts-v1';
+const sections=[
+ ['上班路','拍出门、街道或一个路上的细节。',[
+ ['morning','早上想说的话','今天出门的时候……我当时觉得……'],
+ ['thread','晚上想接的话（可选）','今天估计要忙到挺晚，等下班再跟你说。']]],
+ ['下班路','切到下班画面，留几秒脚步声或街声。',[
+ ['evening','下班想说的话','说说早上那件事后来怎么样了，或者讲讲今天最想分享的事。'],
+ ['closing','最后一句（可选）','我快到家了。你今天过得怎么样？']]]
+];
+const ids=sections.flatMap(([, ,fields])=>fields.map(([id])=>id));
+const templates=[
+ {name:'第一集｜把上下班路拍给你',hint:'适合开篇，交代你们的异国恋和三月见面的安排。',lines:[
+  '我在美国上班，我女朋友在国内。她比我大五岁，我平时就叫她姐姐。三月我会回国待一阵，我们能见个面。见完我还回来上班。',
+  '平时跟你说我在路上，你也不知道我走到哪儿了。你看，前面就是［上班路上的地点，比如那个大十字路口］。以后我再说走到这儿了，你就有画面了。快到了，我先去上班。',
+  '现在换到回家的路。今天下班以后，我拍到了［下班时的画面，比如街边刚亮起来的路灯］。你可以慢慢看，我平常下班就是这么往回走的。',
+  '今天就陪我走到这儿。等三月回去，我也想跟你走一段你平时常走的路。好了，我快到家了，等你有空再聊。']},
+ {name:'普通一天｜早晚各说一件事',hint:'适合大多数通勤日，早上和晚上各记录一个真细节。',lines:[
+  '昨晚睡得怎么样？我今天早上有件小事，［一句话说你出门时遇到的事，比如走到楼下才发现咖啡忘拿了］。平时这种事过去就过去了，今天既然戴着眼镜，正好连这段路一起给你看看。',
+  '我差不多快到了，先去忙。晚上回来的时候，再拍一小段给你看。',
+  '早上你看到的是我赶着去上班的样子。现在可以走慢一点了。今天白天有件事我想跟你讲，［一句话讲白天的小事，比如午饭换了家店，结果还是想念原来那家］。就这么点事，回来的路上又想起来了。',
+  '我快到家了，回去先休息一会儿。你今天怎么样？等咱俩都有空，你也跟我讲一件今天的小事。']},
+ {name:'早晚呼应｜早上说，晚上接',hint:'适合当天有一件事，早上还没结果，晚上有后续。',lines:[
+  '今天还没到公司，我已经在想一件事了。［一句话说要做什么，比如手上有个活儿得在下午之前赶出来］。我走这段路的时候，脑子里还在一遍遍排先做什么、后做什么。',
+  '现在也不知道最后会弄成什么样。先去把手上的事一件件做完，晚上出来再告诉你。',
+  '还记得早上跟你说的那件事吗？后来是这样的，［一两句话说结果，比如中间卡了一会儿，最后还是赶在下班前弄完了］。我出来的时候一路在想，早上出门的我听到这个结果，应该会说一句“行，知道了”。',
+  '白天的事就聊到这儿。现在我只想慢慢走回家，吃口饭。你有空的时候，我再听你讲讲今天。']},
+ {name:'轻松一点｜路上有件好笑的事',hint:'适合小插曲，用你自己的反应带出笑点。',lines:[
+  '今天上班路上有个小插曲。［两句话讲完起因和结果，比如我看前面的人跑起来，以为车要来了，也跟着跑了几步。结果人家只是赶着过马路。］当时没觉得有什么，反应过来才有点好笑。',
+  '你要是在旁边，估计能笑我一路。行，先上班，晚点见。',
+  '早上那段我回头想了想，还是挺好笑的。上班的路每天走，有些地方闭着眼都能说出下一步往哪儿拐，偶尔还能碰上这么一下。现在我把回去这段也拍给你，今天就当陪我走了个来回。',
+  '好了，我快到家了。这件事够你笑我一会儿了。你今天要是也碰到什么好玩的，等有空讲给我听。']},
+ {name:'有点累｜下班慢慢说',hint:'适合工作忙的一天，把感受说具体，结尾可以简单一点。',lines:[
+  '今天一出门，我脑子里就已经在过一遍手上的事了。最惦记的是［今天要忙的事，比如有几件活挤在一块儿］。以前出门一路就光顾着赶时间，今天想顺手给你拍一段，也让我自己慢一点。',
+  '好，快到了。我先去忙，回来再跟你说。',
+  '今天确实有点累，主要是［一句话说原因，比如忙完一件又接着来一件，下午都没怎么坐下］。刚走出来那会儿，我还在想白天的事。走了一小段，才觉得今天是真的忙完了。',
+  '我一会儿回去先吃点东西，坐一会儿。今天挺想你的。等咱俩都有空，我想给你打个电话，听听你说话。']},
+ {name:'随手分享｜给你看个东西',hint:'适合拍到了她可能喜欢的街景、早餐或一个小发现。',lines:[
+  '有个东西想给你看看。就是镜头里的［你拍到的东西，比如街边橱窗里的那盏灯］。我是在去上班的时候看到的，看到它就想起了［跟她有关的小事，比如你前两天说喜欢这种暖一点的灯］。',
+  '平时直接在手机上给你说一句“我看见个东西”，总得再解释半天是个什么样。今天刚好拍到了，你可以自己看看。',
+  '早上那段要是没看清，可以往回看一眼。现在这段是回家的路。这里我留了几秒街上的声音，你听听，差不多就是我平时下班路上听到的声音。',
+  '好，我接着往家走了。下次你那边要是也碰见一个想给我看的东西，拍下来发给我。']},
+ {name:'想她了｜想当面做件小事',hint:'适合难得有一句想念，具体说想和她一起做什么。',lines:[
+  '刚才路上看到［眼前的小事，比如两个人并排走进一家早餐店］。我就想，等三月见面，我们也可以找个空儿，一起［一件平常的小事，比如早上出去吃个饭］。平时隔着手机聊得多，我还挺想知道咱俩一起过一个普通早上是什么样。',
+  '我先去上班。关于三月，想到什么咱俩就慢慢聊。',
+  '今天下班出来，又想起早上跟你说的那件小事。真见面了，我想多留点时间给这种事。走路的时候可以随便聊，吃到好吃的就分你一口，聊累了也能安静坐一会儿。',
+  '好了，快到家了。今天还挺想你的。等你有空，咱俩聊一会儿。']},
+ {name:'回国前｜三月在准备了',hint:'适合真有进展那天，比如开始收行李、聊见面的安排。',lines:[
+  '今天出门前，我刚［已经做的一件准备，比如把要带回去的东西列了个单子］。之前聊三月的时候，总觉得还早。这两天开始动手准备，才有一点快要见面了的感觉。',
+  '现在还是照常出门上班。等到了回国那几天，再把路上的画面拍给你看。',
+  '回来的路上我又在想，见面之后咱们可以先［你真的想做的事，比如找个地方坐下来吃顿饭］。这次我在国内待一阵就得回来，所以我想把空闲时间留出来，跟你慢慢待几天。',
+  '我到家以后再把今天准备的东西理一理。等咱俩都有空，说说见面那天怎么安排。']},
+ {name:'雨天通勤｜听一会儿雨声',hint:'早晚有一段路下雨时用，给镜头留几秒原声。',lines:[
+  '今天去上班的路上遇到雨了。你看，［画面里的细节，比如路灯照在积水里，走过去还会晃一下］。平时这条路我走得挺快，今天一有雨，反倒多看了两眼。等我把声音给你留几秒，你也听听。',
+  '好，我接着走，晚点再拍回来的路。',
+  '早上给你听的是雨声，现在是我下班回去这段。今天走出来的时候，［当时的天气，比如雨刚停，路面还是湿的］。两段放在一起看，还真有点像陪我从早走到了晚。',
+  '我快到家了。你那边今天下雨了吗？要是也下了，改天换你给我听听。']},
+ {name:'天色变了｜同一个地方拍两次',hint:'早晚经过同一处时用，两段画面可以对着剪。',lines:[
+  '你先记一下这个地方，就是［早晚都经过的地方，比如那家店门前］。我早上从这儿过，通常只顾着往前走。今天想多拍几秒，等下班回来再拍一次，看看这地方一天里有什么变化。',
+  '早上的先给你看到这儿。等晚上，咱俩再看一遍。',
+  '你认出来了吗？还是早上那儿。刚走到这儿，我第一眼注意到的是［晚上看到的变化，比如招牌亮了，街上反而安静了］。我在这儿停了一下，想起早上给你留的那段，就从差不多的位置又拍了一遍。',
+  '两段你喜欢哪一段？我回家先吃饭，晚一点听你说。']},
+ {name:'错过电话｜有空再聊',hint:'适合两个人今天没对上时间，配音留给她有空时听。',lines:[
+  '我刚才看了眼时间，想着［想联系她时的情况，比如你这会儿可能已经睡了］。本来想打个电话，后来想着，等咱俩都能安安静静说会儿话的时候再打。先给你留一句，我今天已经出门了。',
+  '路上这几秒也给你看看。这条路我走惯了，平时在电话里倒很少跟你讲它长什么样。',
+  '今天有件事我想留着跟你说。［一句话讲完小事，比如今天午饭买多了，看到两份小菜还想问你会挑哪个］。我一路上想着，这事其实讲不了多久，但要是跟你聊，咱俩可能又能聊到别的地方去。',
+  '你有空再听。咱俩等时间对上了，再慢慢说。']},
+ {name:'忙完松口气｜今天有件事做成了',hint:'适合工作有一点进展的日子，说一句实际结果就够。',lines:[
+  '今早去上班之前，我心里还放着一件事，［今天想完成的事，比如想把拖了两天的那项工作交出去］。我走这段路的时候想了好几遍，先把最费劲的那一块做了，后面应该就顺一些。',
+  '我快到了，先试试。晚上下班，再告诉你做得怎么样。',
+  '早上跟你说的事有结果了。［一句话说实际进展，比如下午终于弄完了，交出去的时候心里松了一口气］。走出来的时候，我突然觉得今天回家这段路比早上走得轻松。第一反应就是这事得讲给你听。',
+  '今天先高兴一会儿，剩下的明天再想。你那边有什么想跟我分享的，等有空也告诉我。']},
+ {name:'周五下班｜一起想想周末',hint:'从早上盼着下班讲到晚上打算怎么过。',lines:[
+  '今天周五。刚出门的时候还挺想早点忙完的，主要是我想趁周末［你的周末打算，比如睡个自然醒，再去买点菜］。平时早上老要看时间，周末能按自己的节奏过一天，就挺舒服的。',
+  '不过现在还早，我先走完这段路，把今天手上的事做完。',
+  '今天下班出来，第一件事就是想了想回去干吗。我打算先［你下班最想做的事，比如买份晚饭回去，坐下来吃］。周五晚上我喜欢给自己留一点空，先吃顿饭，别急着安排明天。',
+  '你这个周末有什么想做的？咱俩有空打个电话，慢慢聊。']},
+ {name:'给你留口吃的｜早餐或晚饭',hint:'用当天实际拍到的一样食物开场。',lines:[
+  '你看，我今天早上［你吃到或拍到的东西，比如买了个刚出炉的面包］。我当时就想，要是你在这儿，可以先给你尝一口。隔着手机说好不好吃，总没有两个人坐一块儿尝一下来得直接。',
+  '我先把早饭吃了，再往公司走。回家的时候我再接着拍。',
+  '现在我正往回走，也在想晚饭吃什么。刚才想的是［一个真实的选择，比如回去煮点面，省得再出门］。说起来，等三月见面了，我挺想有一天咱俩就随便找个小店，点两样平时爱吃的，边吃边说话。',
+  '好，今天先各吃各的。你要是吃到了好吃的，记得拍给我看看。']},
+ {name:'今天没什么大事｜给普通的一天留个镜头',hint:'适合没什么特别想说的一天，主要让观众看路和听声音。',lines:[
+  '今天就是个普通的上班日。路上我最想给你留的是［一个小画面，比如风吹动路边的树］。你可以看一会儿。这条路平时走得快，今天慢一点，我才注意到这儿待几秒还挺舒服。',
+  '早上就拍这点儿。我先进去，晚上出来再带你走一段。',
+  '白天过得挺平常的。刚才我走出来，［一个真实感受或观察，比如天还亮着，街上的人比早上少了些］。我就想着把这段也接上。以后翻到今天，至少知道我们那时候就是这样有一搭没一搭地，互相讲讲自己的日子。',
+  '这段我留几秒街上的声音。然后我就到家了，等有空再听你说说今天。']},
+ {name:'三月见面｜商量见面那天',hint:'适合已经聊过某个安排时拍，继续保留临时回国的设定。',lines:[
+  '昨晚咱俩说到三月见面的安排，我出门的时候又想了一下。关于［聊过的一项安排，比如见面后先去哪里吃饭］，你说的那个主意我挺喜欢。平时在手机上说“到时候”，说多了也开始想象真到那天会是什么样。',
+  '先不着急把每件事都排满。今天我去上班，晚上回来再想一点。',
+  '刚才出来的时候我在想，见面那天我还挺想［一个简单的打算，比如吃完饭在附近一起走一小段］。这次回去待一阵，我还要回来上班，所以能一起吃饭、散步的时候，我想踏踏实实地过。',
+  '等我到家，咱俩有空接着说。三月见，姐姐。']},
+ {name:'有点想你｜突然想跟你一起走',hint:'想念来得很突然时用，换掉触发回忆的那个细节。',lines:[
+  '刚出门的时候，我其实没在想什么。走到半路，看到［路上看到的画面，比如两个人等红灯时顺手牵了一下］，突然就挺想你的。我当时想，要是你也在这儿，我应该会把脚步放慢一点，跟你一起走。',
+  '我快到了，先上班。刚才想说的这句，就先留给你。',
+  '今天下班往回走，那一幕我又想了一次。真见面了，我挺想跟你在外面慢慢走一会儿。平时电话里总有一堆事想说，当面见了，也许走几步、看一眼你，我就挺开心了。',
+  '好了，今天就说到这儿。你有空的时候，我想听听你的声音。']},
+ {name:'心情低一点｜只想有人听听',hint:'适合状态一般的一天，换成一个你愿意讲的原因。',lines:[
+  '我今天早上情绪有一点低。可能跟［一句能公开的原因，比如昨晚没睡好，起来又想着白天的事］有关。现在走在路上，感觉还行。我想把这段也录下来，给你看看我平常状态一般的时候，怎么去上班。',
+  '先去忙，等下班我再跟你说说，今天后来过得怎么样。',
+  '走出来以后，比早上舒服些了。跟你说这件事的时候，我其实也没想让你帮我解决什么。就是有时候把心情说出来，知道你听得懂，我就能轻松一点。等你有空，也跟我聊聊你最近怎么样。',
+  '我回去吃点东西，早点休息。今天就陪我走到这儿。']},
+ {name:'被你记着｜谢谢你问起那件事',hint:'她关心过你的一件小事，用一句原意复述即可。',lines:[
+  '你之前跟我说的那句话，我今天出门还想起来了。［她关心过你的一句，比如你记得我这两天睡得少，让我到家早点休息。］我当时可能就回了你两个字，后来自己想了想，其实听到那句话还挺开心。',
+  '上班路上想到这个，就想把没说出口的那句加上。谢谢你记得。',
+  '今天走回去的时候，我也想了想，平时我问你“今天怎么样”，有时候问完就赶着做手上的事了。下次我想空出一点时间，好好听你说说。你前面讲过的事，我也想记住，过几天再问问后来怎么样了。',
+  '我到家再给你发消息。今天谢谢你，这句我想认真说。']},
+ {name:'想照顾你｜今天你也辛苦了',hint:'她确实提过最近在忙的事时用，按她分享的范围改写。',lines:[
+  '你跟我说最近在忙［她愿意分享的事，比如手上有几件事赶在一块儿］。我刚才出门还在想，你这几天应该挺累的。等你有空，你可以跟我说说哪一段最费劲。我今天先把上班的路给你拍一点。',
+  '我快到了，你忙你的。我们找个都能闲下来的时候再聊。',
+  '我这边今天已经忙完了。你要是也忙完了，就先给自己留点时间，想吃什么就去吃点。你要是想说，我愿意听。要是今天说不动了，我们就改天再说，我也可以陪你安静待一会儿。',
+  '我快到家了。今天你也辛苦了，姐姐。']},
+ {name:'有话好好说｜把刚才没讲明白的补上',hint:'有小误会、想把自己的意思说清楚时用。',lines:[
+  '上次聊到［可以公开带过的话题，比如我们怎么找时间打电话］，我有一句话说得有点急。出门路上我又想了想，你当时还有话没说完，我就接着解释我自己了。',
+  '等今天都有空，我想先听你把那一段说完。我先去上班。',
+  '现在比早上更想清楚了一点。我在意的是咱俩能找个都舒服的时间聊，想知道你那边是怎么想的。下次聊到这个，我可以先停一下，等你讲完，再把我的想法说清楚。咱俩慢慢商量，今天不用一下子说出个结果。',
+  '我快到家了。有空的时候我们再聊。']},
+ {name:'想一起过日子｜三月的一件普通小事',hint:'想到见面以后想一起做的小事时用。',lines:[
+  '今天去上班的时候，我在想三月见面以后，想跟你一起［一件小事，比如选个下午去买菜，然后回去煮顿饭］。我连路上会聊什么都没想好，光想到能一起出门、走到哪儿顺手看看，心里就挺高兴。',
+  '我先去上班。这个想法先放这儿，晚上跟你接着说。',
+  '今天出来以后，我又想起早上的话。平时我想问你吃了什么，得先看看时间，到时候就可以直接问一句，你想吃什么，我跟你一起去。三月回去待的那段时间，我想给这种小事留几个半天，不用每一天都赶得满满的。',
+  '好了，等咱俩有空，你也说一件见面以后最想一起做的事。']},
+ {name:'突然安心｜听到你的声音',hint:'最近一次通话让你放松时用。',lines:[
+  '我刚才在想咱俩上次打电话。你说到［一个她愿意公开的细节，比如你出门买了点水果］的时候，我记得我一下就放松了。听你讲这些日常，我就能想象你那边的一天是什么样。',
+  '现在换我拍一段给你。你看，我平时上班就是从这儿走过去。',
+  '今天出来的时候我想，咱俩打电话也挺有意思。有时聊了挺久，第二天想不起来每句说了什么，但记得当时坐着听你讲话，心里挺踏实。以后碰上俩人都累的时候，就少聊两句，听听彼此的声音也好。',
+  '我快到家了。你方便的时候，给我留个语音吧。']},
+ {name:'舍不得挂电话｜一句还没说完的话',hint:'通话结束后想补一句话时用。',lines:[
+  '上次挂电话以后，我其实还有句没说完。就是［原本想说的一句话，比如你说下回想一起去走走的时候，我其实挺期待的］。当时看你那边也晚了，就想着让你先去休息。今天出门走着走着，又把这句想起来了。',
+  '所以先补给你。我今天也出门了，等下班再说。',
+  '走回来的时候，我还在想，最近打电话有好几次说了“那挂吧”，结果咱俩都又接了两句。我挺喜欢那几分钟。就是聊了一天的事，声音已经很困了，还能听见对面笑一下。',
+  '好了，这回我是真的快到家了。晚点有空，再跟你说。']}
+];
+templates.forEach(({name},i)=>$('template').add(new Option(name,String(i))));
+$('template').value='1';
+function describeTemplate(){
+ $('template-hint').textContent=templates[Number($('template').value)].hint;
+ $('template-feedback').textContent='';
+}
+$('template').addEventListener('change',describeTemplate);
+describeTemplate();
+$('apply').addEventListener('click',()=>{
+ const template=templates[Number($('template').value)];
+ if(ids.some(id=>$(id).value.trim())&&!window.confirm('套用选中的模板会替换当前日期的四个配音输入框。要继续吗？'))return;
+ ids.forEach((id,i)=>{$(id).value=template.lines[i]});
+ save();
+ $('template-feedback').textContent='已套用。把［括号里的提示］换成你当天的内容。';
+ $('morning').focus();
+});
+for(const [title,hint,fields] of sections){
+ const heading=document.createElement('h3');heading.textContent=title;$('fields').append(heading);
+ const small=document.createElement('small');small.textContent=hint;$('fields').append(small);
+ for(const [id,title,placeholder] of fields){
+  const label=document.createElement('label');label.htmlFor=id;label.textContent=title;
+  const input=document.createElement('textarea');input.id=id;input.placeholder=placeholder;
+  $('fields').append(label,input);input.addEventListener('input',save);
+ }
+}
+let drafts={};
+try{drafts=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{}
+const now=new Date();
+const today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+let activeDate=today;$('day').value=today;
+function load(){
+ const draft=drafts[activeDate]||{};
+ for(const id of ids) $(id).value=draft[id]||'';
+ $('saved').textContent=Object.keys(draft).length?'已载入这天的草稿':'草稿按日期保存在当前浏览器';
+ $('feedback').textContent='';
+ $('template-feedback').textContent='';
+ render();
+}
+function save(){
+ drafts[activeDate]=Object.fromEntries(ids.map(id=>[id,$(id).value]));
+ try{localStorage.setItem(key,JSON.stringify(drafts));$('saved').textContent='已自动保存到当前浏览器'}catch{$('saved').textContent='浏览器无法保存，请下载文本留存'}
+ $('feedback').textContent='';
+ render();
+}
+$('day').addEventListener('change',()=>{if(!$('day').value){$('day').value=activeDate;return}activeDate=$('day').value;load()});
+const speech=(opening,...ids)=>[opening,...ids.map(id=>$(id).value.trim()).filter(Boolean)].join('\n\n');
+const parts=()=>[
+ ['上班路',speech('早上好啊，姐姐。我出门了。','morning','thread')],
+ ['下班路',speech('姐姐，我下班了。','evening','closing')]
+];
+const plain=()=>parts().map(([,words])=>words).join('\n\n');
+function show(target){
+ target.replaceChildren();
+ parts().forEach(([title,words],i)=>{
+  if(i){const cue=document.createElement('span');cue.className='cue';cue.textContent='换到下班画面，留几秒原声';target.append(cue)}
+  const heading=document.createElement('b');heading.textContent=title;
+  const p=document.createElement('p');p.textContent=words;target.append(heading,p);
+ });
+}
+function render(){
+ show($('preview'));
+ const count=Array.from(plain().replace(/[\s\p{P}]/gu,'')).length;
+ const seconds=Math.round(count/3.5);
+ const remaining=plain().match(/［[^］]+］/g)?.length||0;
+ $('length').textContent='约 '+count+' 字 · 配音粗估 '+seconds+' 秒，成片还可留环境声'+(remaining?' · 还有 '+remaining+' 处待替换':'');
+ $('length').classList.toggle('template-warning',remaining>0);
+}
+$('read').onclick=()=>{show($('big'));$('reader').showModal();$('reader').scrollTop=0};
+$('copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(plain());$('feedback').textContent='已复制配音正文。'}
+ catch{$('feedback').textContent='复制不可用，可以下载文本或选中稿子手动复制。'}
+};
+$('download').onclick=()=>{
+ const url=URL.createObjectURL(new Blob([plain()],{type:'text/plain;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download='三月见-'+activeDate+'.txt';a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);$('feedback').textContent='已生成文本下载。';
+};
+load();
+</script>
+</html>
